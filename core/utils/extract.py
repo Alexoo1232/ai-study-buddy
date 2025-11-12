@@ -2,17 +2,15 @@ import io
 from PyPDF2 import PdfReader
 
 def extract_text_from_pdf(file_field):
+    text = ""
     try:
-        if hasattr(file_field, 'read'):
-            file_field.seek(0)
-            pdf_bytes = file_field.read()
-            reader = PdfReader(io.BytesIO(pdf_bytes))
-        else:
-            reader = PdfReader(file_field)
+        file_field.open("rb")
+        reader = PdfReader(file_field)
+        for page in reader.pages:
+            page_text = page.extract_text()
+            if page_text:
+                text += page_text + "\n"
+        file_field.close()
     except Exception as e:
-        return f"Error reading PDF: {e}"
-    
-    text = []
-    for page in reader.pages:
-        text.append(page.extract_text() or "")
-    return "\n".join(text)
+        print(f"Error extracting text from PDF: {e}")
+    return text.strip()
