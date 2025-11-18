@@ -30,6 +30,38 @@
       <pre style="white-space: pre-wrap;">{{ extracted_text }}</pre>
     </div>
     {% endif %}
+
+    {% if flashcards %}
+    <div class="card mt-4 p-4">
+      <h4>🧠 Flashcards</h4>
+      <ul>
+        {% for fc in flashcards %}
+          <li class="mb-2">
+            <strong>{{ fc.question }}</strong><br>
+            {{ fc.answer }}
+          </li>
+          {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
   </div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.querySelector("form");
+    const button = form.querySelector("button");
+    const loading = document.createElement("div");
+    loading.innerHTML = "<p class='mt-3 text-center'>⏳ Analysing document...</p>";
+    loading.style.display = "none";
+    form.appendChild(loading);
+
+    form.addEventListener("submit", () => {
+      button.disabled = true;
+      loading.style.display = "block";
+    });
+  });
+  
+</script>
+
 </body>
 </html>

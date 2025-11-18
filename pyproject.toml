@@ -13,7 +13,8 @@ dependencies = [
     "python-dotenv (>=1.2.1,<2.0.0)",
     "pypdf2 (>=3.0.1,<4.0.0)",
     "transformers (>=4.57.1,<5.0.0)",
-    "requests (>=2.32.5,<3.0.0)"
+    "requests (>=2.32.5,<3.0.0)",
+    "pdfminer-six (>=20251107,<20251108)"
 ]
 
 

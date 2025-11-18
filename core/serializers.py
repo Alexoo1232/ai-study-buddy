@@ -6,4 +6,3 @@ class UploadedDocumentSerializer(serializers.ModelSerializer):
         model = UploadDocument
         fields = ['id', 'file', 'original_name', 'uploaded_at']
         read_only_fields = ['id', 'uploaded_at']
-
