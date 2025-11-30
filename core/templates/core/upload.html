@@ -3,65 +3,91 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Study Buddy</title>
+  <title>AI-Study-Buddy</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
   <div class="container py-5">
-    <h1 class="text-center mb-4">📚 AI Study Buddy</h1>
+    <h1 class="text-center mb-4">AI-Study-Buddy</h1>
 
-    <form method="post" enctype="multipart/form-data" class="card p-4 shadow-sm">
+    <form method="post" enctype="multipart/form-data" class="card p-4 shadow-sm" id="upload-form">
       {% csrf_token %}
+      {% if document_id %}
+      <input type="hidden" name="document_id" value="{{ document_id }}">
+      {% endif %}
       <div class="mb-3">
         <label for="file" class="form-label">Upload PDF or TXT file:</label>
-        <input type="file" class="form-control" name="file" required>
+        <input type="file" class="form-control" name="file" {% if not document_id %}required{% endif %}>
+        {% if document_name %}
+        <div class="form-text">Current document: {{ document_name }} (Upload a new file to replace it)</div>
+        {% else %}
+        <div class="form-text">Choose a file to start. After uploading, you can reuse it whitout reuplaoding.</div>
+        {% endif %}
       </div>
-      <button type="submit" class="btn btn-primary w-100">Summarize</button>
+      <div class="d-grid gap-2 d-sm-flex justify-content-sm-end">
+        <button type="submit" value="summary" class="btn btn-primary flex-fill">Generate Summary</button>
+        <button type="submit" value="flashcards" class="btn btn-outline-primary flex-fill">Generate Flashcards</button>
+      </div>
     </form>
 
     {% if summary %}
     <div class="card mt-4 shadow-sm p-4">
-      <h4>🧠 Summary</h4>
-      <p>{{ summary }}</p>
+      <h4>Summary</h4>
+      <p class="mb-0">{{ summary }}</p>
     </div>
+    {% endif %}
 
+    {% if extracted_text %}
     <div class="card mt-3 shadow-sm p-4">
-      <h5>📄 Extracted Text (Preview)</h5>
-      <pre style="white-space: pre-wrap;">{{ extracted_text }}</pre>
+      <h5>Extracted Text (Preview)</h5>
+      <pre style="white-space: pre-wrap; max-height: 300px; overflow-y: auto; background-color: #f8f9fa; padding: 10px; border-radius: 4px;">{{ extracted_text }}</pre>
     </div>
     {% endif %}
 
     {% if flashcards %}
-    <div class="card mt-4 p-4">
-      <h4>🧠 Flashcards</h4>
-      <ul>
+    <div class="card mt-4 p-4 shadow-sm">
+      <h4>Flashcards</h4>
+      <ul class="mb-0">
         {% for fc in flashcards %}
           <li class="mb-2">
             <strong>{{ fc.question }}</strong><br>
             {{ fc.answer }}
           </li>
-          {% endfor %}
+        {% endfor %}
       </ul>
     </div>
     {% endif %}
   </div>
 
-<script>
-  document.addEventListener("DOMContentLoaded", () => {
-    const form = document.querySelector("form");
-    const button = form.querySelector("button");
-    const loading = document.createElement("div");
-    loading.innerHTML = "<p class='mt-3 text-center'>⏳ Analysing document...</p>";
-    loading.style.display = "none";
-    form.appendChild(loading);
+  <!-- JavaScript for handling button clicks and displaying loading state -->
+  <script>
+    // Handles button clicks and shows loading state
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("upload-form");
+      const buttons = form.querySelectorAll("button[type='submit']");
+      const actionInput = document.createElement("input");
 
-    form.addEventListener("submit", () => {
-      button.disabled = true;
-      loading.style.display = "block";
+      actionInput.type = "hidden";
+      actionInput.name = "action";
+
+      form.appendChild(actionInput);
+      const loading = document.createElement("div");
+      loading.innerHTML = "<p class='mt-3 text-center'>Processing document...</p>";
+      loading.style.display = "none";
+      form.appendChild(loading);
+
+      form.addEventListener("submit", (event) => {
+        const clickedButton = event.submitter;
+        actionInput.value = clickedButton ? clickedButton.value : "summary";
+        buttons.forEach(btn => {
+          if (btn !== clickedButton) btn.disabled = true;
+        });
+        if (clickedButton) {
+          clickedButton.innerText = "Working...";
+        }
+        loading.style.display = "block";
+      });
     });
-  });
-  
-</script>
-
+  </script>
 </body>
 </html>

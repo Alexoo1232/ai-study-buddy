@@ -1,10 +1,13 @@
 import io
+import logging
 import re
 from pdfminer.high_level import extract_text as pdfminer_extract_text
+from PyPDF2 import PdfReader
 
-# Utility function to extract text from PDF files
+# Class for extracting text from PDF files with normalization
 def extract_text_from_pdf(file_field) -> str:
     """Extract and normalize text from PDF"""
+    logger = logging.getLogger(__name__)
     try:
         file_field.open("rb")
         pdf_bytes = file_field.read()
@@ -17,8 +20,21 @@ def extract_text_from_pdf(file_field) -> str:
     if not pdf_bytes:
         return ""
 
-    # Extract text
+    # Extract text (primary: pdfminer)
     raw = pdfminer_extract_text(io.BytesIO(pdf_bytes)) or ""
+
+    # Fallback: PyPDF2 for PDFs pdfminer struggles with
+    if not raw.strip():
+        try:
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            pages = []
+            for page in reader.pages:
+                page_text = page.extract_text() or ""
+                pages.append(page_text)
+            raw = "\n".join(pages)
+        except Exception as exc:
+            logger.warning("PyPDF2 fallback failed: %s", exc)
+            raw = ""
     
     # Normalize text
     # Remove control characters but keep standard punctuation

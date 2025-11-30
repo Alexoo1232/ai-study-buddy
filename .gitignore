@@ -36,9 +36,6 @@ local_settings.py
 venv/
 env/
 
-# Don't ignore poetry.lock (it MUST be committed)
-# poetry.lock
-
 # =================================================================
 # HUGGING FACE / TRANSFORMERS CACHE
 # =================================================================
