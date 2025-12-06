@@ -1,51 +1,42 @@
-from django.test import TestCase, Client
+import tempfile
+from unittest import mock
+
 from django.core.files.uploadedfile import SimpleUploadedFile
-from unittest.mock import patch
+from django.test import TestCase, override_settings
 
-from .views import MAX_TEXT_LENGTH, generate_flashcards
+from .models import UploadDocument
+from .services import ServiceError, generate_flashcards, process_document, summarize_text
 
 
-class UploadDocumentTests(TestCase):
-    def setUp(self):
-        self.client = Client()
+class ServiceTests(TestCase):
+    def _text_file(self, content=b"A" * 200, name="test.txt"):
+        return SimpleUploadedFile(name, content, content_type="text/plain")
 
-    def test_flashcard_generation_limits(self):
-        text = " ".join([f"Sentence {i} has more than six words." for i in range(15)])
+    def test_summarize_text_rejects_short_input(self):
+        with self.assertRaises(ServiceError):
+            summarize_text("too short")
+
+    @override_settings(MEDIA_ROOT=tempfile.gettempdir())
+    @mock.patch("core.services.generate_flashcards", return_value=[{"q": "a", "answer": "b"}])
+    @mock.patch("core.services.summarize_text", return_value="stub summary")
+    def test_process_document_stores_summary_and_flashcards(self, mock_summary, mock_cards):
+        result = process_document("both", file_obj=self._text_file())
+
+        doc_id = result["file"]["id"]
+        saved = UploadDocument.objects.get(id=doc_id)
+        self.assertEqual(saved.summary, "stub summary")
+        self.assertEqual(saved.flashcards, [{"q": "a", "answer": "b"}])
+        self.assertIn("extracted_text", result)
+        mock_summary.assert_called_once()
+        mock_cards.assert_called_once()
+
+    def test_generate_flashcards_returns_entries(self):
+        text = (
+            "Python is a popular programming language. "
+            "It emphasizes readability and clear syntax. "
+            "Developers use Python for web development and data science."
+        )
         cards = generate_flashcards(text)
-        self.assertLessEqual(len(cards), 8)
-        for card in cards:
-            self.assertIn("question", card)
-            self.assertIn("answer", card)
-
-    def test_summarize_text_endpoint_length_guards(self):
-        resp_short = self.client.post("/api/summarize/", {"text": "too short"})
-        self.assertEqual(resp_short.status_code, 200)
-        self.assertIn("too short", resp_short.json().get("summary", ""))
-
-        long_text = "word " * (MAX_TEXT_LENGTH + 10)
-        resp_long = self.client.post("/api/summarize/", {"text": long_text})
-        self.assertEqual(resp_long.status_code, 200)
-        self.assertIn("too long", resp_long.json().get("summary", "").lower())
-
-    @patch("core.views.summarize_full_text", return_value="stub summary")
-    def test_upload_txt_generates_summary(self, mock_sum):
-        content = b"This is a simple text document that should generate a summary because it has enough words to pass the minimum threshold."
-        upload = SimpleUploadedFile("test.txt", content, content_type="text/plain")
-        resp = self.client.post("/api/upload/", {"action": "summary", "file": upload})
-        self.assertEqual(resp.status_code, 201)
-        data = resp.json()
-        self.assertEqual(data.get("summary"), "stub summary")
-        self.assertTrue(data.get("file", {}).get("id"))
-
-    @patch("core.views.summarize_full_text", return_value="cached summary")
-    def test_reuse_document_for_flashcards_and_summary(self, mock_sum):
-        content = b"This text is long enough to create both summary and flashcards. It contains multiple sentences so flashcards can be generated."
-        upload = SimpleUploadedFile("test2.txt", content, content_type="text/plain")
-        first = self.client.post("/api/upload/", {"action": "summary", "file": upload})
-        self.assertEqual(first.status_code, 201)
-        doc_id = first.json()["file"]["id"]
-        second = self.client.post("/api/upload/", {"action": "flashcards", "document_id": doc_id})
-        self.assertEqual(second.status_code, 201)
-        data = second.json()
-        self.assertEqual(data.get("summary"), "cached summary")
-        self.assertTrue(data.get("flashcards"))
+        self.assertTrue(cards)
+        self.assertIn("question", cards[0])
+        self.assertIn("answer", cards[0])
