@@ -85,11 +85,7 @@
 </div>
 
 <script>
-    /* 
-    This JavaScript section is responsible for managing the form submission process, 
-    and handling disbabling of buttons, additionaly showing the simple loading message.
-    */
-    
+    // Disable the opposite (generate) button and show a simple loading text
     document.addEventListener("DOMContentLoaded", function () {
 
         const form = document.getElementById("upload-form");
@@ -102,14 +98,13 @@
 
         form.addEventListener("submit", function (e) {
             const btn = e.submitter;
+            if (!btn) return;
 
             buttons.forEach(b => {
                 if (b !== btn) b.disabled = true;
             });
 
-            if (btn) {
-                btn.innerText = "Working...";
-            }
+            btn.innerText = "Working...";
 
             loading.style.display = "block";
         });

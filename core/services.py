@@ -32,17 +32,7 @@ class ServiceError(Exception):
 
 
 def process_document(action: str, file_obj=None, document_id=None):
-    """
-    Main entry point for handling uploaded documents.
-    Fetches or extracts text, then summarizes and/or generates flashcards.
-    Returns a dictionary with results.
-    Args:
-        action: "summary", "flashcards", or "both".
-        file_obj: Uploaded file object (Django FileField).
-        document_id: ID of an existing UploadDocument.
-    Returns:
-        dict with keys: file, extracted_text, summary, flashcards, document_name.
-    """
+    """Handle uploads and build summaries/flashcards."""
     action = action if action in {"summary", "flashcards", "both"} else "summary"
     document = _resolve_document(file_obj, document_id)
     text = _get_document_text(document)
@@ -76,16 +66,7 @@ def process_document(action: str, file_obj=None, document_id=None):
 
 
 def summarize_text(text: str) -> str:
-    """
-    Starts the summarizer with initial size checks.
-    If input text is longer, falls back to chunking since Hugging Face tends to struggle with big payloads.
-    Args:
-        text: The full text to summarize.
-    Returns:
-        The summarized text.
-    Raises:
-        ServiceError: If text is too short, too long, or summarization fails.
-    """
+    """Run the summarizer, chunking when the payload is big."""
     if len(text) < SUMMARY_SETTINGS["min_chars"]:
         raise ServiceError(f"Text too short (min {SUMMARY_SETTINGS['min_chars']} characters).")
     if len(text) > SUMMARY_SETTINGS["max_chars"]:
@@ -99,14 +80,7 @@ def summarize_text(text: str) -> str:
 
 
 def generate_flashcards(text: str):
-    """
-    Uses simple keyword and sentence matching to create flashcards.
-    Currently does not use an external API, but there is future possibility.
-    Args:
-        text: The full text to generate flashcards from.
-    Returns:
-        A list of flashcards, each as a dict with 'question' and 'answer'
-    """
+    """Quick keyword/sentence matcher to spit out cards."""
     if not text:
         return []
 
@@ -176,14 +150,7 @@ def _get_document_text(document: UploadDocument) -> str:
 
 
 def _summarize_full_text(text: str):
-    """
-    Responsible for calling Hugging Face summarization endpoint for a single block of text.
-    The length parameters are flexibly set based on input size.
-    Args:
-        text: The full text to summarize.
-    Returns:
-        The summarized text, or None if summarization failed.
-    """
+    """Call the Hugging Face summarizer for one chunk."""
     word_count = len(text.split())
     min_length, max_length = _length_bounds(word_count)
 
@@ -206,9 +173,9 @@ def _summarize_full_text(text: str):
             logger.info("Retrying summary with a trimmed chunk (%s words)", len(truncated_words))
             payload["inputs"] = truncated
             return _post_summary(payload, len(truncated_words))
-        logger.warning("Summarization failed: %s", exc)
+        logger.warning("Summarization fizzled: %s", exc)
     except requests.RequestException as exc:
-        logger.exception("Summary API call failed: %s", exc)
+        logger.exception("Summary API call blew up: %s", exc)
     return None
 
 
@@ -222,7 +189,7 @@ def _length_bounds(word_count: int):
 
 def _post_summary(payload, word_count: int):
     logger.info(
-        "Sending summary request for ~%s words (aiming for %s-%s chars)",
+        "Sending summary req for ~%s words (%s-%s chars target)",
         word_count,
         payload["parameters"]["min_length"],
         payload["parameters"]["max_length"],
@@ -236,7 +203,7 @@ def _post_summary(payload, word_count: int):
     response.raise_for_status()
     data = response.json()
     if not data or not isinstance(data, list):
-        logger.warning("Unexpected summarization payload back: %s", data)
+        logger.warning("Got weird summarization payload: %s", data)
         return None
     summary = data[0].get("summary_text")
     if not summary:
@@ -245,14 +212,7 @@ def _post_summary(payload, word_count: int):
 
 
 def _summarize_in_chunks(text: str):
-    """
-    Helper function for breaking down larger texts into smaller parts for summarization.
-    Each chunk is summarized individually, then combined.
-    Args:
-        text: The full text to summarize.
-    Returns:
-        The combined summarized text, or None if all chunks failed.
-    """
+    """Split into chunks, summarize each, then connect them together."""
     words = text.split()
     partials = []
     chunk_size = SUMMARY_SETTINGS["chunk_size_words"]

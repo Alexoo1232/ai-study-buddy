@@ -1,6 +1,6 @@
 from django.db import models
 
-# Condensed model for storing uploaded documetns and their processed data.
+# Condensed model for storing uploaded documents and their processed data.
 
 class UploadDocument(models.Model):
     file = models.FileField(upload_to='uploads/')
